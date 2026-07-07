@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audio & Transcript Comparison</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --baseline-color: #e65100;
+      --baseline-bg: #fff8f5;
+      --baseline-border: #ffccbc;
+      --improved-color: #1565c0;
+      --improved-bg: #f0f7ff;
+      --improved-border: #bbdefb;
+      --nav-bg: #0f172a;
+      --nav-text: #cbd5e1;
+      --nav-active: #38bdf8;
+      --radius: 10px;
+      --shadow: 0 1px 4px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.06);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #1e293b;
+    }
+
+    /* ── Top header ── */
+    header {
+      background: var(--nav-bg);
+      color: #f1f5f9;
+      padding: 18px 32px 0;
+    }
+    header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      padding-bottom: 16px;
+      color: #f1f5f9;
+    }
+
+    /* ── Topic nav tabs ── */
+    nav.topics {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    nav.topics button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--nav-text);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 10px 18px;
+      border-radius: 6px 6px 0 0;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+      border-bottom: 2px solid transparent;
+      position: relative;
+      top: 1px;
+    }
+    nav.topics button:hover {
+      background: rgba(255,255,255,0.07);
+      color: #e2e8f0;
+    }
+    nav.topics button.active {
+      background: #f8fafc;
+      color: #0f172a;
+      border-color: var(--nav-active);
+      font-weight: 600;
+    }
+
+    /* ── Topic sections ── */
+    .topic-section {
+      display: none;
+      flex: 1;
+      padding: 28px 32px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .topic-section.active { display: block; }
+
+    .topic-header {
+      margin-bottom: 20px;
+    }
+    .topic-header h2 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+    .topic-header .topic-prompt {
+      font-size: 13px;
+      font-weight: 400;
+      color: #475569;
+      margin-bottom: 6px;
+      line-height: 1.5;
+    }
+    .topic-header .topic-prompt em {
+      font-style: italic;
+      color: #334155;
+    }
+    .topic-header p {
+      font-size: 13px;
+      color: #64748b;
+    }
+
+    /* ── Side-by-side comparison grid ── */
+    .comparison-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .comparison-grid { grid-template-columns: 1fr; }
+      .topic-section { padding: 20px 16px; }
+      header { padding: 14px 16px 0; }
+    }
+
+    /* ── Column card ── */
+    .col-card {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: visible;
+      display: block;
+    }
+
+    .col-card-header {
+      padding: 14px 18px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .col-card-header .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .baseline .col-card-header {
+      background: var(--baseline-bg);
+      color: var(--baseline-color);
+      border-bottom: 1px solid var(--baseline-border);
+    }
+    .baseline .col-card-header .dot { background: var(--baseline-color); }
+    .improved .col-card-header {
+      background: var(--improved-bg);
+      color: var(--improved-color);
+      border-bottom: 1px solid var(--improved-border);
+    }
+    .improved .col-card-header .dot { background: var(--improved-color); }
+
+    /* ── Column subtitle ── */
+    .col-subtitle {
+      padding: 10px 18px 12px;
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.5;
+      border-bottom: 1px solid #f1f5f9;
+      font-style: italic;
+    }
+
+    /* ── Audio player section ── */
+    .audio-section {
+      padding: 16px 18px;
+      border-bottom: 1px solid #f1f5f9;
+      background: #fafafa;
+    }
+    .audio-section label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .audio-section audio {
+      width: 100%;
+      height: 36px;
+      border-radius: 6px;
+    }
+    /* Style the audio element */
+    audio::-webkit-media-controls-panel {
+      background: transparent;
+    }
+
+    /* ── Transcript section ── */
+    .transcript-section {
+      display: block;
+    }
+    .transcript-section .ts-label {
+      padding: 12px 18px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+      display: block;
+    }
+    .transcript-section iframe {
+      border: none;
+      width: 100%;
+      display: block;
+      /* height set by JS; fallback */
+      min-height: 300px;
+      height: 300px;
+    }
+
+    /* ── Persona accordion ── */
+    .persona-accordion {
+      margin-bottom: 20px;
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .persona-toggle {
+      width: 100%;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+    }
+    .persona-toggle:hover { background: #f8fafc; }
+    .persona-toggle-left {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .persona-toggle-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .persona-toggle-sub {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 400;
+    }
+    .persona-chevron {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      color: #94a3b8;
+      transition: transform 0.2s;
+    }
+    .persona-accordion.open .persona-chevron {
+      transform: rotate(180deg);
+    }
+    .persona-body {
+      display: none;
+      padding: 0 18px 18px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .persona-accordion.open .persona-body { display: block; }
+    .persona-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+    .persona-card {
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 14px 16px;
+      border: 1px solid #e2e8f0;
+    }
+    .persona-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .persona-field-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+      margin-top: 10px;
+      margin-bottom: 4px;
+    }
+    .persona-field-value {
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.55;
+    }
+
+    /* ── Legend ── */
+    .legend {
+      margin-top: 20px;
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 18px;
+      font-size: 12px;
+      color: #475569;
+    }
+    .legend h3 {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 24px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-swatch {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Audio &amp; Transcript Comparison</h1>
+  <nav class="topics" role="tablist">
+    <button class="active" data-topic="topic1" role="tab" aria-selected="true">
+      Topic 1: Social Media &amp; Misinformation
+    </button>
+    <button data-topic="topic2" role="tab" aria-selected="false">
+      Topic 2: AI in Schools
+    </button>
+  </nav>
+</header>
+
+<!-- ═══════════════ TOPIC 1 ═══════════════ -->
+<section class="topic-section active" id="topic1">
+  <div class="topic-header">
+    <h2>Discussion Topic: Should social media platforms be responsible for misinformation?</h2>
+    <p>Two-agent dialogue · 3 turns</p>
+  </div>
+
+  <!-- Persona accordion -->
+  <div class="persona-accordion" id="persona-topic1">
+    <button class="persona-toggle" aria-expanded="false" aria-controls="persona-body-topic1" onclick="togglePersona(this)">
+      <div class="persona-toggle-left">
+        <span class="persona-toggle-title">Personas</span>
+        <span class="persona-toggle-sub">Stance and story of personas used by the two systems</span>
+      </div>
+      <svg class="persona-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="5 8 10 13 15 8"/>
+      </svg>
+    </button>
+    <div class="persona-body" id="persona-body-topic1">
+      <div class="persona-grid">
+        <div class="persona-card">
+          <div class="persona-name">Zuri</div>
+          <div class="persona-field-label">Stance</div>
+          <div class="persona-field-value">You believe that social media platforms should be held responsible for the spread of misinformation. These platforms have significant influence and the ability to amplify false narratives, thus impacting public opinion and societal norms. By regulating and taking responsibility, they can create safer online spaces and ensure the integrity of information shared across their networks.</div>
+          <div class="persona-field-label">Story</div>
+          <div class="persona-field-value">Growing up in a small town, you were always fascinated by how quickly a rumor could spread through your school, turning molehills into mountains before anyone could verify its truth. This innate curiosity led you to study communications and media in college, where you encountered a professor who was deeply focused on the mechanisms behind information dissemination. The stories of real-world impacts that came from unchecked false information, such as a local political candidate losing an election due to a swift, baseless viral rumor, left a profound impression on you. When you landed a job at a tech startup striving to create responsible digital toolkits, witnessing firsthand how algorithms could prioritize viral sensation over truth solidified your belief that powerful platforms must wield their influence with accountability, to foster environments that value accuracy and protect against the damaging repercussions of misinformation.</div>
+        </div>
+        <div class="persona-card">
+          <div class="persona-name">Dar</div>
+          <div class="persona-field-label">Stance</div>
+          <div class="persona-field-value">You think that social media platforms should not be held responsible for misinformation because they are merely intermediaries for user-generated content. Such responsibility could hinder free speech and place undue burden on companies to act as arbiters of truth, which can lead to censorship. Instead, you believe that educating users on media literacy and empowering them to critically analyze information is a more effective solution.</div>
+          <div class="persona-field-label">Story</div>
+          <div class="persona-field-value">You were just starting out in the tech world when you first witnessed how rapidly information could spread online, working on a project aimed at expanding social media access in rural communities. Inspired by the idea that everyone deserves a platform, you felt a sense of satisfaction watching people from all walks of life engage in discussions on these digital stages. However, it wasn't long before you saw how quickly misinformation could also travel, often leading to heated arguments and emotional distress. You initially thought tightening regulations on platforms could be a solution, but as you watched governments around the globe grapple with defining 'truth,' and the resultant chilling effects on free speech, your perspective shifted. Realizing the immense complexity and potential for abuse in appointing any entity as a gatekeeper of truth, you began advocating for education in critical thinking and media literacy, certain that empowering individuals to discern facts for themselves is the more sustainable and just path.<!-- Add Dar's story here --></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="comparison-grid">
+
+    <!-- ── Baseline ── -->
+    <div class="col-card baseline">
+      <div class="col-card-header">
+        <span class="dot"></span>
+        Baseline
+      </div>
+      <div class="col-subtitle">Generation by LLM under prompt "simulate real authentic, naturalistic conversations between people that reflect how humans actually speak in everyday life speech".</div>
+      <div class="audio-section">
+        <label>Full Conversation Audio</label>
+        <audio controls preload="metadata" src="topic1/baseline.mp3"></audio>
+      </div>
+      <div class="transcript-section">
+        <div class="ts-label">Transcript</div>
+        <iframe
+          src="topic1/baseline_transcript.html?v=5"
+          title="Baseline transcript"
+          loading="lazy"
+          sandbox="allow-same-origin"
+        ></iframe>
+      </div>
+    </div>
+
+    <!-- ── Improved ── -->
+    <div class="col-card improved">
+      <div class="col-card-header">
+        <span class="dot"></span>
+        Our System
+      </div>
+      <div class="col-subtitle">Generation by our system after 5-stage improvement: natural response generation, disfluency insertion, backchannel placement, emotion tag insertion, and pause within-speaker and gap between-speaker insertion. </div>
+      <div class="audio-section">
+        <label>Full Conversation Audio</label>
+        <audio controls preload="metadata" src="topic1/improved.mp3"></audio>
+      </div>
+      <div class="transcript-section">
+        <div class="ts-label">Transcript</div>
+        <iframe
+          src="topic1/improved_transcript.html?v=5"
+          title="Improved transcript"
+          loading="lazy"
+          sandbox="allow-same-origin"
+        ></iframe>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Transcript legend -->
+  <div class="legend">
+    <h3>Transcript Legend</h3>
+    <div class="legend-items">
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#e8f5e9;"></span>
+        Backchannel
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#fff3e0;"></span>
+        Filled pause
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#f3e5f5;"></span>
+        Discourse marker
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#b2dfdb;"></span>
+        Prolongation
+      </div>
+      <!-- <div class="legend-item">
+        <span class="legend-swatch" style="background:#ffebee;"></span>
+        Self-repair
+      </div> -->
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#e8eaf6;"></span>
+        Repetition
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#e3f2fd;"></span>
+        Emotion tag
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ TOPIC 2 ═══════════════ -->
+<section class="topic-section" id="topic2">
+  <div class="topic-header">
+    <h2>Discussion Topic: Should schools allow students to use AI for their assignments?</h2>
+    <p>Two-agent dialogue · 5 turns</p>
+  </div>
+
+  <!-- Persona accordion -->
+  <div class="persona-accordion" id="persona-topic2">
+    <button class="persona-toggle" aria-expanded="false" aria-controls="persona-body-topic2" onclick="togglePersona(this)">
+      <div class="persona-toggle-left">
+        <span class="persona-toggle-title">Personas</span>
+        <span class="persona-toggle-sub">Stance and story of personas used by the two systems</span>
+      </div>
+      <svg class="persona-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="5 8 10 13 15 8"/>
+      </svg>
+    </button>
+    <div class="persona-body" id="persona-body-topic2">
+      <div class="persona-grid">
+        <div class="persona-card">
+          <div class="persona-name">Zuri</div>
+          <div class="persona-field-label">Stance</div>
+          <div class="persona-field-value">You believe that allowing students to use AI for their assignments encourages creativity and innovation. Utilization of AI tools can prepare students for the future workforce where such technology will be commonplace. By integrating AI, students learn to leverage technology to enhance critical thinking and problem-solving skills rather than viewing it as a form of cheating.</div>
+          <div class="persona-field-label">Story</div>
+          <div class="persona-field-value"><Growing up in a vibrant, tech-savvy home, your father was an early adopter of new technologies, constantly experimenting with innovations, which shaped your understanding of technology as a tool for exploration and growth. When you were in middle school, you worked on a summer project with him on automated gardening, combining his programming skills with your budding interest in botany. This not only sparked your passion for blending technology with creativity but also revealed how technology could solve real-world problems. Later, in college, a progressive professor allowed the use of AI in a literature analysis assignment, and you witnessed firsthand how your peers' diverse interactions with AI generated unique interpretations that propelled the entire class into deeper discussions. This experience solidified your belief that utilizing AI in education fosters creativity and innovation, preparing students to effectively engage with the technological advancements they'll encounter in the workforce.</div>
+        </div>
+        <div class="persona-card">
+          <div class="persona-name">Dar</div>
+          <div class="persona-field-label">Stance</div>
+          <div class="persona-field-value">You think using AI for assignments undermines the learning process and leads to a dependency on technology for tasks that should foster individual understanding and effort. Students might miss out on developing foundational skills if they rely too heavily on AI for completing assignments. Allowing AI usage can blur the lines of academic honesty, making it difficult to assess genuine student capability and knowledge.</div>
+          <div class="persona-field-label">Story</div>
+          <div class="persona-field-value">Growing up, you always admired your father, a dedicated teacher who emphasized the importance of hard work and understanding the 'whys' behind everything you learned. He shared stories about students who initially struggled with complex math problems but eventually triumphed after persisting, which instilled in you a belief that true learning comes from grappling with challenges head-on. During your university years, when AI-based tools became prevalent, you saw classmates use them to complete assignments with little personal input, yet stumbling during discussions and exams where deeper comprehension was required. Observing these peers rely on technology to fill gaps in their own understanding, you became convinced that substituting personal effort with AI not only diminishes vital skill development but also compromises the integrity of academic results, underscoring your belief in the importance of fostering actual comprehension over convenient solutions.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="comparison-grid">
+
+    <!-- ── Baseline ── -->
+    <div class="col-card baseline">
+      <div class="col-card-header">
+        <span class="dot"></span>
+        Baseline
+      </div>
+      <div class="col-subtitle">Generation by LLM under prompt "simulate real authentic, naturalistic conversations between people that reflect how humans actually speak in everyday life speech".</div>
+      <div class="audio-section">
+        <label>Full Conversation Audio</label>
+        <audio controls preload="metadata" src="topic2/baseline.mp3"></audio>
+      </div>
+      <div class="transcript-section">
+        <div class="ts-label">Transcript</div>
+        <iframe
+          src="topic2/baseline_transcript.html?v=1"
+          title="Baseline transcript"
+          loading="lazy"
+          sandbox="allow-same-origin"
+        ></iframe>
+      </div>
+    </div>
+
+    <!-- ── Improved ── -->
+    <div class="col-card improved">
+      <div class="col-card-header">
+        <span class="dot"></span>
+        Our System
+      </div>
+      <div class="col-subtitle">Generation by our system after 5-stage improvement: natural response generation, disfluency insertion, backchannel placement, emotion tag insertion, and pause within-speaker and gap between-speaker insertion.</div>
+      <div class="audio-section">
+        <label>Full Conversation Audio</label>
+        <audio controls preload="metadata" src="topic2/improved.mp3"></audio>
+      </div>
+      <div class="transcript-section">
+        <div class="ts-label">Transcript</div>
+        <iframe
+          src="topic2/improved_transcript.html?v=1"
+          title="Improved transcript"
+          loading="lazy"
+          sandbox="allow-same-origin"
+        ></iframe>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Transcript legend -->
+  <div class="legend">
+    <h3>Transcript Legend</h3>
+    <div class="legend-items">
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#e8f5e9;"></span>
+        Backchannel
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#fff3e0;"></span>
+        Filled pause
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#f3e5f5;"></span>
+        Discourse marker
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#b2dfdb;"></span>
+        Prolongation
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#e8eaf6;"></span>
+        Repetition
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#e3f2fd;"></span>
+        Emotion tag
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Topic tab switching
+  const tabs = document.querySelectorAll('nav.topics button');
+  const sections = document.querySelectorAll('.topic-section');
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
+      sections.forEach(s => s.classList.remove('active'));
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
+      document.getElementById(tab.dataset.topic).classList.add('active');
+    });
+  });
+
+  // Auto-size transcript iframes to their content height
+  function resizeIframe(iframe) {
+    try {
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      if (doc && doc.body) {
+        const h = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight) + 32;
+        iframe.style.height = h + 'px';
+      }
+    } catch (e) { /* cross-origin guard */ }
+  }
+
+  // Persona accordion toggle
+  function togglePersona(btn) {
+    const accordion = btn.closest('.persona-accordion');
+    const isOpen = accordion.classList.toggle('open');
+    btn.setAttribute('aria-expanded', isOpen);
+  }
+
+  document.querySelectorAll('iframe').forEach(iframe => {
+    iframe.addEventListener('load', () => {
+      resizeIframe(iframe);
+      // Re-check after images/fonts settle
+      setTimeout(() => resizeIframe(iframe), 400);
+    });
+  });
+</script>
+
+</body>
+</html>
